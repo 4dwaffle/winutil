@@ -37,10 +37,16 @@ jobs:
     runs-on: windows-latest
 
     steps:
+    # actions/checkout spends several seconds on Windows setting up credentials that a public repository does not need
     - name: Checkout code
-      uses: actions/checkout@v7
-      with:
-        persist-credentials: false
+      run: |
+        git init -q .
+        fetch() { git -c credential.helper= fetch -q --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"; }
+        fetch || { sleep 5 && fetch; } || { sleep 10 && fetch; }
+        git checkout -q --detach FETCH_HEAD
+      shell: bash
+      env:
+        GIT_TERMINAL_PROMPT: 0
 
     - name: Test PR labeling
       run: node --test .github/tests/label-pr.test.cjs
