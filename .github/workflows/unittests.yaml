@@ -11,6 +11,10 @@ jobs:
   lint:
     name: PS Script Analyzer
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
     - uses: actions/checkout@v7
       with:
@@ -26,7 +30,10 @@ jobs:
       shell: pwsh
     - name: Run PSScriptAnalyzer
       run: |
-        $results = Invoke-ScriptAnalyzer -Path . -Settings ./lint/PSScriptAnalyser.ps1 -Recurse
+        # Each shard takes every nth file. -Force includes .github, which PowerShell on Linux counts as hidden.
+        $i = 0
+        $files = Get-ChildItem -Recurse -File -Force -Include *.ps1, *.psm1, *.psd1 | Sort-Object FullName | Where-Object { $i++ % ${{ strategy.job-total }} -eq ${{ strategy.job-index }} }
+        $results = $files | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Settings ./lint/PSScriptAnalyser.ps1 }
         if ($results) {
             $results | Format-Table -AutoSize | Out-String -Width 4096 | Write-Host
         } else {
